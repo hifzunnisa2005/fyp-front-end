@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="mb-4">
+            <h3 class="fw-bold mb-1"><i class="bi bi-cpu-fill text-success me-2"></i>Model Training Studio</h3>
+            <p class="text-muted small mb-0">Configure hyperparameters and train individual neural networks, ensembles, or classical ML models.</p>
+        </div>
+
+        {% if model_loaded %}
+        <div class="alert alert-info border-0 shadow-sm rounded-4 d-flex align-items-center mb-4" style="background: #eff6ff; color: #1e40af;">
+            <i class="bi bi-info-circle-fill fs-5 me-3"></i>
+            <div class="small">
+                <strong>Existing Model Detected:</strong> A trained model is already saved. Training the same architecture again will overwrite its weights.
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Single Model Training Card -->
+        <div class="card mb-4">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-sliders text-primary me-2"></i>Single Model Configuration</span>
+                <span class="badge bg-success bg-opacity-10 text-success">Custom Pipeline</span>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="trainForm">
+                    <div class="mb-4">
+                        <label for="modelType" class="form-label fw-bold">Select Model Architecture</label>
+                        <select name="model_type" class="form-select form-select-lg fw-semibold" id="modelType">
+                            <option value="mlp">MLP (Multi-Layer Perceptron Neural Network)</option>
+                            <option value="cnn1d">1D CNN (1D Convolutional Neural Network)</option>
+                            <option value="random_forest">Random Forest Classifier</option>
+                            <option value="svm">Support Vector Machine (SVM)</option>
+                            <option value="logistic_regression">Logistic Regression</option>
+                            <option value="knn">K-Nearest Neighbors (KNN)</option>
+                            <option value="decision_tree">Decision Tree</option>
+                            <option value="naive_bayes">Naive Bayes</option>
+                            <option value="stacking">Stacking Ensemble (99%+ Target)</option>
+                        </select>
+                    </div>
+
+                    <!-- Deep Learning Hyperparameters -->
+                    <div id="dlParams" class="p-3 rounded-3 bg-light border mb-4">
+                        <div class="small fw-bold text-uppercase text-muted mb-3">
+                            <i class="bi bi-lightning-charge-fill text-warning me-1"></i>Neural Network Hyperparameters
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Epochs</label>
+                                <input type="number" name="epochs" class="form-control" value="20" min="1" max="200">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Batch Size</label>
+                                <input type="number" name="batch_size" class="form-control" value="32" min="1" max="128">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Learning Rate</label>
+                                <input type="number" name="learning_rate" class="form-control" value="0.001" step="0.0001" min="0.00001" max="1">
+                            </div>
+                        </div>
+                        <div class="form-check form-switch mt-3 pt-2 border-top">
+                            <input type="checkbox" name="use_synthetic" class="form-check-input" id="useSynthetic" checked>
+                            <label class="form-check-label small fw-semibold" for="useSynthetic">
+                                Use synthetic dataset augmentation (for demonstration)
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success btn-lg w-100 fw-semibold shadow-sm">
+                        <i class="bi bi-play-fill me-1"></i> Start Training
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Batch Train All Models Card -->
+        <div class="card border-0" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #fff;">
+            <div class="card-body p-4">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <div>
+                        <span class="badge bg-info text-dark fw-bold mb-2">Automated Benchmark</span>
+                        <h5 class="fw-bold mb-1"><i class="bi bi-collection-play me-2 text-info"></i>Train All Models Suite</h5>
+                        <p class="small text-white-50 mb-0">
+                            Train all 9 architectures (MLP, 1D CNN, Random Forest, SVM, Logistic Regression, KNN, Decision Tree, Naive Bayes, Stacking Ensemble) sequentially and benchmark their performance.
+                        </p>
+                    </div>
+                    <div class="d-flex flex-column gap-2 flex-shrink-0">
+                        <form method="POST" action="/train-all" class="d-inline">
+                            <input type="hidden" name="epochs" value="20">
+                            <input type="hidden" name="batch_size" value="32">
+                            <input type="hidden" name="learning_rate" value="0.001">
+                            <button type="submit" class="btn btn-info fw-bold px-4 w-100" onclick="return confirm('Train all 8 models? This may take several minutes.')">
+                                <i class="bi bi-play-list me-1"></i> Train All Models
+                            </button>
+                        </form>
+                        <a href="/compare" class="btn btn-outline-light btn-sm px-4">
+                            <i class="bi bi-bar-chart me-1"></i> View Model Comparison
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+    function toggleDLParams() {
+        const modelType = document.getElementById("modelType").value;
+        const isTraditional = ["random_forest", "svm", "logistic_regression", "knn", "decision_tree", "naive_bayes", "stacking"].includes(modelType);
+        document.querySelectorAll("#dlParams").forEach(el => {
+            el.style.display = isTraditional ? "none" : "block";
+        });
+    }
+    document.getElementById("modelType").addEventListener("change", toggleDLParams);
+    toggleDLParams();
+</script>
+{% endblock %}
+{% endblock %}

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EEG Epilepsy Detection System</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+    <style>
+        :root {
+            --bg-canvas: #f3f6fa;
+            --surface-card: #ffffff;
+            --primary-indigo: #4361ee;
+            --primary-dark: #2b3a67;
+            --accent-teal: #0ea5e9;
+            --accent-emerald: #10b981;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-soft: #e2e8f0;
+            --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+            --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -2px rgba(15, 23, 42, 0.03);
+            --radius-lg: 16px;
+            --radius-md: 12px;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        code, pre, .font-monospace {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Navbar Styling */
+        .navbar-custom {
+            background: rgba(15, 23, 42, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 0.75rem 1.5rem;
+        }
+
+        .navbar-brand {
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            font-size: 1.15rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .brand-icon-wrap {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #4361ee 0%, #0ea5e9 100%);
+            display: grid;
+            place-items: center;
+            color: #fff;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 12px rgba(67, 97, 238, 0.35);
+        }
+
+        .nav-pill-link {
+            color: #cbd5e1;
+            font-weight: 500;
+            font-size: 0.875rem;
+            padding: 0.45rem 0.85rem;
+            border-radius: 8px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .nav-pill-link:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .nav-pill-link.active {
+            color: #ffffff;
+            background: rgba(67, 97, 238, 0.25);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-nav-detect {
+            background: linear-gradient(135deg, #4361ee 0%, #3b82f6 100%);
+            color: #fff !important;
+            font-weight: 600;
+            border: none;
+            box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);
+        }
+
+        .btn-nav-detect:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(67, 97, 238, 0.45);
+        }
+
+        .btn-nav-chat {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #fff !important;
+            font-weight: 600;
+            border: none;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
+        }
+
+        .btn-nav-chat:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+        }
+
+        /* Global Card Enhancements */
+        .card {
+            background: var(--surface-card);
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+            overflow: hidden;
+        }
+
+        .card-header {
+            border-bottom: 1px solid var(--border-soft);
+            padding: 1rem 1.35rem;
+            font-weight: 700;
+        }
+
+        .card-body {
+            padding: 1.5rem;
+        }
+
+        /* Shared Component Styles (used across Results / Compare) */
+        .model-card {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-md);
+            padding: 1rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .model-card:hover {
+            transform: translateY(-2px);
+            border-color: #cbd5e1;
+            box-shadow: var(--shadow-md);
+        }
+
+        .model-card.selected {
+            border: 2px solid var(--primary-indigo);
+            background: #f8faff;
+        }
+
+        .best-badge {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.7rem;
+            padding: 0.3em 0.65em;
+            border-radius: 6px;
+        }
+
+        .confidence-gauge {
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4361ee, #0ea5e9);
+            border-radius: 999px;
+        }
+
+        .metric-card {
+            background: #f8fafc;
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-md);
+            padding: 1.15rem 1rem;
+            transition: transform 0.2s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-2px);
+            background: #ffffff;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .metric-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            margin-bottom: 0.35rem;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .table {
+            border-color: var(--border-soft);
+        }
+
+        .table thead th {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            font-weight: 700;
+            padding-top: 0.85rem;
+            padding-bottom: 0.85rem;
+        }
+
+        .footer-custom {
+            background: #0f172a;
+            color: #94a3b8;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: auto;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top">
+        <div class="container-fluid px-lg-4">
+            <a class="navbar-brand" href="/">
+                <span class="brand-icon-wrap"><i class="bi bi-activity"></i></span>
+                <span>EEG Epilepsy <span class="text-info fw-semibold">AI</span></span>
+            </a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse justify-content-end mt-2 mt-lg-0" id="mainNav">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a href="/" class="nav-pill-link {% if request.path == '/' %}active{% endif %}">
+                        <i class="bi bi-grid-1x2"></i> Home
+                    </a>
+                    <a href="/dataset" class="nav-pill-link {% if request.path == '/dataset' %}active{% endif %}">
+                        <i class="bi bi-database"></i> Dataset
+                    </a>
+                    <a href="/predict" class="nav-pill-link btn-nav-detect">
+                        <i class="bi bi-soundwave"></i> Detect
+                    </a>
+                    <a href="/train" class="nav-pill-link {% if request.path == '/train' %}active{% endif %}">
+                        <i class="bi bi-cpu"></i> Train Model
+                    </a>
+                    <a href="/compare" class="nav-pill-link {% if request.path == '/compare' %}active{% endif %}">
+                        <i class="bi bi-bar-chart-steps"></i> Compare Models
+                    </a>
+                    <a href="/results" class="nav-pill-link {% if request.path == '/results' %}active{% endif %}">
+                        <i class="bi bi-clipboard2-data"></i> Results
+                    </a>
+                    <a href="/chat" class="nav-pill-link btn-nav-chat ms-lg-1">
+                        <i class="bi bi-robot"></i> AI Chat
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4 my-1 flex-grow-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show border-0 shadow-sm rounded-3 mb-4">
+                        <i class="bi bi-{{ 'exclamation-octagon-fill' if category in ('error', 'danger') else 'info-circle-fill' }} me-2"></i>
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer-custom py-3 mt-5">
+        <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small">
+            <div>
+                <span class="text-white fw-semibold">EEG Epilepsy Detection System</span> &middot; Deep Learning &amp; Explainable AI
+            </div>
+            <div>&copy; 2026 Clinical Neuro-Analytics Platform</div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

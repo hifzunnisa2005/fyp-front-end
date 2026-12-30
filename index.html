@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <!-- Hero Banner -->
+        <div class="card border-0 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%); color: #fff;">
+            <div class="card-body p-4 p-md-5 position-relative">
+                <div class="row align-items-center">
+                    <div class="col-lg-8">
+                        <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 px-3 py-2 rounded-pill mb-3 fw-semibold">
+                            <i class="bi bi-cpu-fill me-1"></i> Multi-Model Deep Learning &amp; XAI Pipeline
+                        </span>
+                        <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.02em;">
+                            EEG Epilepsy Detection System
+                        </h1>
+                        <p class="lead text-light opacity-75 mb-4 fs-6">
+                            Classify multi-channel EEG signal features (X1–X16) into seizure categories with real-time probability scoring, interactive diagnostics, and explainable AI insights.
+                        </p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="/predict" class="btn btn-primary btn-lg px-4 fw-semibold shadow-sm" style="background: #4361ee; border: none;">
+                                <i class="bi bi-soundwave me-2"></i>Start Detection
+                            </a>
+                            <a href="/train" class="btn btn-outline-light btn-lg px-4 fw-semibold">
+                                <i class="bi bi-sliders me-2"></i>Train Models
+                            </a>
+                            <a href="/dataset" class="btn btn-outline-info btn-lg px-4 fw-semibold">
+                                <i class="bi bi-database me-2"></i>Explore Dataset
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 d-none d-lg-flex justify-content-center">
+                        <div class="p-4 rounded-4 text-center" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(8px);">
+                            <i class="bi bi-activity text-info" style="font-size: 4.5rem;"></i>
+                            <div class="mt-2 fw-semibold small text-uppercase tracking-wider text-info">16 EEG Features</div>
+                            <div class="text-white-50 small">4 Clinical Seizure Classes</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Model Readiness Status -->
+        {% if model_loaded %}
+        <div class="alert alert-success border-0 shadow-sm rounded-4 d-flex align-items-center justify-content-between p-3 mb-4" style="background: #ecfdf5; color: #065f46;">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-success text-white d-grid place-items-center me-3" style="width: 38px; height: 38px; display: grid; place-items: center;">
+                    <i class="bi bi-check-lg fs-5"></i>
+                </div>
+                <div>
+                    <div class="fw-bold">System Ready for Inference</div>
+                    <div class="small opacity-75">A trained model is loaded and ready for EEG seizure classification.</div>
+                </div>
+            </div>
+            <a href="/predict" class="btn btn-success btn-sm px-3 fw-semibold rounded-pill">Run Test <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        {% else %}
+        <div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex align-items-center justify-content-between p-3 mb-4" style="background: #fffbeb; color: #92400e;">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-warning text-dark me-3" style="width: 38px; height: 38px; display: grid; place-items: center;">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                </div>
+                <div>
+                    <div class="fw-bold">No Trained Model Found</div>
+                    <div class="small opacity-75">Please train a deep learning or ML model before running predictions.</div>
+                </div>
+            </div>
+            <a href="/train" class="btn btn-warning btn-sm px-3 fw-semibold rounded-pill">Train Now <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        {% endif %}
+
+        <!-- Feature Pillars -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="rounded-3 d-inline-flex align-items-center justify-content-center mb-3" style="width: 48px; height: 48px; background: #eef2ff; color: #4361ee;">
+                            <i class="bi bi-file-earmark-medical fs-4"></i>
+                        </div>
+                        <h5 class="fw-bold mb-2">Upload &amp; Manual EEG</h5>
+                        <p class="text-muted small mb-0">Upload a CSV with EEG features (X1–X16) or enter feature vectors manually for rapid single-sample screening.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="rounded-3 d-inline-flex align-items-center justify-content-center mb-3" style="width: 48px; height: 48px; background: #ecfdf5; color: #10b981;">
+                            <i class="bi bi-pc-display fs-4"></i>
+                        </div>
+                        <h5 class="fw-bold mb-2">Real-Time Detection</h5>
+                        <p class="text-muted small mb-0">Obtain instant seizure classification with calibrated confidence scores and binary Epilepsy vs. Healthy screening.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="rounded-3 d-inline-flex align-items-center justify-content-center mb-3" style="width: 48px; height: 48px; background: #e0f2fe; color: #0284c7;">
+                            <i class="bi bi-graph-up-arrow fs-4"></i>
+                        </div>
+                        <h5 class="fw-bold mb-2">Visual &amp; XAI Analytics</h5>
+                        <p class="text-muted small mb-0">Inspect feature plots, confusion matrices, multi-model benchmarks, and natural-language AI explanations.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Seizure Classes & Workflow -->
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card h-100 border-0">
+                    <div class="card-header bg-white">
+                        <i class="bi bi-layers text-primary me-2"></i>Seizure Classification Spectrum
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex flex-column gap-3">
+                            <div class="p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: #f0fdf4; border-left: 4px solid #22c55e;">
+                                <div>
+                                    <div class="fw-bold text-dark">Class 0: Healthy</div>
+                                    <div class="small text-muted">Normal baseline interictal EEG signal activity</div>
+                                </div>
+                                <span class="badge bg-success rounded-pill px-3">Normal</span>
+                            </div>
+                            <div class="p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: #fefce8; border-left: 4px solid #eab308;">
+                                <div>
+                                    <div class="fw-bold text-dark">Class 1: Generalized Seizure</div>
+                                    <div class="small text-muted">Widespread bilateral neural discharge patterns</div>
+                                </div>
+                                <span class="badge bg-warning text-dark rounded-pill px-3">Stage 1</span>
+                            </div>
+                            <div class="p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: #fff7ed; border-left: 4px solid #f97316;">
+                                <div>
+                                    <div class="fw-bold text-dark">Class 2: Focal Seizure</div>
+                                    <div class="small text-muted">Localized hemispheric epileptiform activity</div>
+                                </div>
+                                <span class="badge rounded-pill px-3 text-white" style="background: #fd7e14;">Stage 2</span>
+                            </div>
+                            <div class="p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: #fef2f2; border-left: 4px solid #ef4444;">
+                                <div>
+                                    <div class="fw-bold text-dark">Class 3: Seizure Event</div>
+                                    <div class="small text-muted">Acute active ictal seizure state</div>
+                                </div>
+                                <span class="badge bg-danger rounded-pill px-3">Critical</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card h-100 border-0">
+                    <div class="card-header bg-white">
+                        <i class="bi bi-compass text-info me-2"></i>Quick Start Workflow
+                    </div>
+                    <div class="card-body d-flex flex-column justify-content-between">
+                        <div class="d-flex flex-column gap-3">
+                            <div class="d-flex gap-3 align-items-start">
+                                <span class="badge rounded-circle bg-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">1</span>
+                                <div>
+                                    <div class="fw-bold">Train a Model</div>
+                                    <div class="small text-muted">Navigate to <strong>Train Model</strong> to fit MLP, 1D CNN, Stacking Ensemble, or classical classifiers on <code>BEED_Data.csv</code>.</div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-3 align-items-start">
+                                <span class="badge rounded-circle bg-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">2</span>
+                                <div>
+                                    <div class="fw-bold">Run Seizure Detection</div>
+                                    <div class="small text-muted">Open <strong>Detect</strong> to input X1–X16 features manually or upload an EEG feature CSV file.</div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-3 align-items-start">
+                                <span class="badge rounded-circle bg-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">3</span>
+                                <div>
+                                    <div class="fw-bold">Review Confidence &amp; XAI</div>
+                                    <div class="small text-muted">Inspect per-class probabilities, feature visualizations, and ask follow-up questions in the XAI assistant.</div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-3 align-items-start">
+                                <span class="badge rounded-circle bg-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">4</span>
+                                <div>
+                                    <div class="fw-bold">Benchmark Performance</div>
+                                    <div class="small text-muted">Check <strong>Results</strong> and <strong>Compare Models</strong> for confusion matrices and F1-score breakdowns.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

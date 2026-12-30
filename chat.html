@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <!-- Server status banner -->
+        <div class="alert alert-{{ 'success' if xai_server else 'warning' }} border-0 shadow-sm rounded-4 d-flex align-items-center mb-3 p-3">
+            <div class="rounded-3 p-2 me-3 bg-{{ 'success' if xai_server else 'warning' }} text-{{ 'white' if xai_server else 'dark' }}">
+                <i class="bi bi-{{ 'hdd-network-fill' if xai_server else 'exclamation-triangle-fill' }} fs-5"></i>
+            </div>
+            <div>
+                <strong class="d-block">{{ 'Offline AI Chat Server Connected' if xai_server else 'Offline AI Chat Server Offline' }}</strong>
+                <span class="small opacity-75">
+                    Port {{ 3333 }} &middot; Proxies to local Ollama (<code>127.0.0.1:11434</code>) &middot;
+                    {{ 'Ready for private local inference.' if xai_server else 'Start xai\Shared\chat_server.py with Ollama running.' }}
+                </span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="rounded-circle bg-success bg-opacity-10 text-success d-grid place-items-center" style="width: 34px; height: 34px; display: grid; place-items: center;">
+                        <i class="bi bi-robot"></i>
+                    </span>
+                    <div>
+                        <span class="fw-bold d-block lh-1">Offline Neuro-AI Assistant</span>
+                        <small class="text-muted" style="font-size: 0.75rem;">100% Local Ollama Inference</small>
+                    </div>
+                </div>
+                <span class="badge bg-light text-dark border rounded-pill px-3" id="chat-status">Idle</span>
+            </div>
+            <div class="card-body p-0">
+                <!-- Messages area -->
+                <div id="messages" class="p-4" style="height: 450px; overflow-y: auto; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                    <div class="empty-msg">
+                        <div class="rounded-circle bg-white shadow-sm d-inline-flex align-items-center justify-content-center mb-3" style="width: 64px; height: 64px;">
+                            <i class="bi bi-chat-dots text-success fs-2"></i>
+                        </div>
+                        <h6 class="fw-bold text-dark">Start a Private Conversation</h6>
+                        <p class="small text-muted mb-0">Ask questions about EEG patterns, epilepsy classifications, or general topics offline.</p>
+                    </div>
+                </div>
+
+                <!-- Input area -->
+                <div class="bg-white p-3">
+                    <div class="input-group input-group-lg">
+                        <input type="text" id="chat-input" class="form-control fs-6"
+                               placeholder="Ask anything (runs fully offline via Ollama)..."
+                               autocomplete="off">
+                        <button class="btn btn-success px-4 fw-semibold" id="chat-send" type="button">
+                            <i class="bi bi-send-fill me-1"></i> Send
+                        </button>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-2 border-top">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="use-system-prompt">
+                                <label class="form-check-label small text-muted fw-medium" for="use-system-prompt">
+                                    Clinical Safety System Prompt
+                                </label>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <label for="chat-model" class="small text-muted mb-0">Model:</label>
+                            <select id="chat-model" class="form-select form-select-sm w-auto fw-semibold">
+                                <option value="llama3.2">llama3.2</option>
+                                <option value="llama3.1">llama3.1</option>
+                                <option value="phi3">phi3</option>
+                                <option value="gemma2">gemma2</option>
+                                <option value="qwen2.5">qwen2.5</option>
+                                <option value="custom">Custom model…</option>
+                            </select>
+                            <span id="model-tip" class="small text-muted d-none d-md-inline">Must be pulled in Ollama.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+#messages { scroll-behavior: smooth; }
+.msg { animation: fadeIn 0.25s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.bubble { max-width: 76%; padding: 12px 16px; border-radius: 16px; line-height: 1.6; font-size: 0.94rem; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); }
+.bubble.user { background: linear-gradient(135deg, #4361ee 0%, #3b82f6 100%); color: #fff; border-bottom-right-radius: 4px; align-self: flex-end; margin-left: auto; }
+.bubble.bot { background: #ffffff; color: #1e293b; border: 1px solid #e2e8f0; border-bottom-left-radius: 4px; align-self: flex-start; margin-right: auto; }
+.msg-row { display: flex; gap: 10px; margin: 14px 0; align-items: flex-end; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0; }
+.avatar.user { background: #4361ee; color: #fff; }
+.avatar.bot { background: #10b981; color: #fff; }
+.meta { font-size: 0.72rem; color: #64748b; margin-top: 6px; padding-top: 4px; border-top: 1px solid rgba(0,0,0,0.06); }
+.typing { font-size: 0.9rem; color: #64748b; font-style: italic; padding: 8px 12px; }
+.typing .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; margin-right: 4px; animation: bounce 1.4s infinite ease-in-out both; }
+.typing .dot:nth-child(2){ animation-delay: 0.2s; }
+.typing .dot:nth-child(3){ animation-delay: 0.4s; }
+@keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.5; } 40% { transform: translateY(-4px); opacity: 1; } }
+.empty-msg { text-align: center; color: #64748b; padding-top: 14%; }
+</style>
+
+{% block scripts %}
+<script>
+(function () {
+    const input = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("chat-send");
+    const messages = document.getElementById("messages");
+    const status = document.getElementById("chat-status");
+    const modelSelect = document.getElementById("chat-model");
+    const useSystem = document.getElementById("use-system-prompt");
+
+    const SYSTEM_PROMPT = "You are a helpful, concise offline AI assistant. Answer clearly and directly. Do not claim to be a medical professional; for health topics, advise consulting a qualified clinician.";
+
+    function scrollBottom() { messages.scrollTop = messages.scrollHeight; }
+
+    function escapeHtml(text) {
+        const d = document.createElement("div");
+        d.textContent = text;
+        return d.innerHTML;
+    }
+
+    function renderMarkdown(text) {
+        return escapeHtml(text)
+            .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+            .replace(/\*(.*?)\*/g, "<em>$1</em>")
+            .replace(/`([^`]+)`/g, "<code>$1</code>")
+            .replace(/\n/g, "<br>");
+    }
+
+    function addMessage(text, who, meta) {
+        if (document.querySelector(".empty-msg")) messages.innerHTML = "";
+        const row = document.createElement("div");
+        row.className = "msg-row msg";
+        const avatar = document.createElement("div");
+        avatar.className = "avatar " + who;
+        avatar.textContent = who === "user" ? "U" : "AI";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble " + who;
+        bubble.innerHTML = renderMarkdown(text);
+
+        if (who === "user") {
+            row.appendChild(bubble);
+            row.appendChild(avatar);
+            row.style.justifyContent = "flex-end";
+        } else {
+            row.appendChild(avatar);
+            row.appendChild(bubble);
+            row.style.justifyContent = "flex-start";
+        }
+        if (meta) {
+            const m = document.createElement("div");
+            m.className = "meta";
+            m.textContent = meta;
+            bubble.appendChild(m);
+        }
+        messages.appendChild(row);
+        scrollBottom();
+        return row;
+    }
+
+    function setTyping(show) {
+        status.textContent = show ? "Thinking…" : "Idle";
+        status.className = "badge rounded-pill px-3 " + (show ? "bg-warning text-dark" : "bg-light text-dark border");
+        if (show) {
+            const t = document.createElement("div");
+            t.className = "typing";
+            t.id = "typing-indicator";
+            t.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+            messages.appendChild(t);
+            scrollBottom();
+        } else {
+            const t = document.getElementById("typing-indicator");
+            if (t) t.remove();
+        }
+    }
+
+    async function send() {
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        input.disabled = true;
+        sendBtn.disabled = true;
+        setTyping(true);
+
+        addMessage(text, "user");
+
+        try {
+            const model = modelSelect.value === "custom"
+                ? prompt("Enter exact model name (must be pulled in Ollama):", "llama3.2") || "llama3.2"
+                : modelSelect.value;
+            const body = {
+                messages: [{ role: "user", content: text }],
+                model: model,
+                stream: false,
+                temperature: 0.7,
+                system_prompt: useSystem.checked ? SYSTEM_PROMPT : "",
+            };
+            const res = await fetch("/api/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            let data;
+            try { data = await res.json(); } catch (e) { data = {}; }
+            if (!res.ok) throw new Error(data.error || "Chat request failed (" + res.status + ")");
+            addMessage(data.response || "(no response)", "bot",
+                (data.model ? "model: " + data.model : "") +
+                (data.source ? " | source: " + data.source : ""));
+        } catch (err) {
+            addMessage("Error: " + escapeHtml(err.message), "bot");
+            console.error(err);
+        } finally {
+            setTyping(false);
+            input.disabled = false;
+            sendBtn.disabled = false;
+            input.focus();
+            scrollBottom();
+        }
+    }
+
+    sendBtn.addEventListener("click", send);
+    input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            send();
+        }
+    });
+
+    fetch("/health").then(r => r.json()).then(d => {
+        document.getElementById("chat-status").textContent = d.xai_server ? "Server online" : "Server offline";
+    }).catch(() => {});
+})();
+</script>
+{% endblock %}
+{% endblock %}

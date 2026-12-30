@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-11">
+        <!-- Page Header -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+            <div>
+                <h3 class="fw-bold mb-1"><i class="bi bi-clipboard2-data-fill text-primary me-2"></i>Model Evaluation Results</h3>
+                <p class="text-muted small mb-0">Inspect confusion matrices, classification reports, and training curves across trained models.</p>
+            </div>
+            <a href="/compare" class="btn btn-outline-primary btn-sm px-3 rounded-pill fw-semibold">
+                <i class="bi bi-table me-1"></i> Full Leaderboard Comparison
+            </a>
+        </div>
+
+        {% if model_summaries and model_summaries[0].is_trained %}
+        <!-- Model Selector Cards -->
+        <div class="card mb-4">
+            <div class="card-header bg-white">
+                <i class="bi bi-grid text-primary me-2"></i>Trained Architectures
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% for s in model_summaries %}
+                    {% if s.is_trained %}
+                    <div class="col-md-4 col-lg-3">
+                        <div class="model-card h-100 {% if selected_model == s.model_type %}selected{% endif %} model-card-header-wrap">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <div class="fw-bold text-dark">{{ s.label }}</div>
+                                    <div class="small text-muted">{{ model_descriptions[s.model_type] }}</div>
+                                </div>
+                                {% if s.acc_is_best %}
+                                <span class="badge best-badge">Best</span>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <span class="text-muted small">Test Accuracy</span>
+                                <span class="fw-bold text-primary">{{ "%.2f%%"|format(s.test_accuracy * 100) }}</span>
+                            </div>
+                            <div class="confidence-gauge mt-2">
+                                <div class="confidence-fill" style="width: {{ s.test_accuracy * 100 }}%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Best Model Callout -->
+        {% if best_accuracy is not none %}
+        <div class="alert alert-success border-0 shadow-sm rounded-4 p-3 mb-4 d-flex align-items-center" style="background: #ecfdf5; color: #065f46;">
+            <div class="rounded-3 bg-success text-white p-2 me-3">
+                <i class="bi bi-trophy-fill fs-4"></i>
+            </div>
+            <div>
+                <div class="small text-uppercase fw-bold opacity-75">Active Inspection Model</div>
+                <div class="fw-bold fs-5">{{ selected_summary.label if selected_summary else 'N/A' }} <span class="badge bg-success ms-2">Best: {{ "%.2f%%"|format(best_accuracy * 100) }}</span></div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Accuracy Comparison Chart -->
+        <div class="card mb-4">
+            <div class="card-header bg-white">
+                <i class="bi bi-graph-up text-primary me-2"></i>Model Accuracy Overview
+            </div>
+            <div class="card-body p-2">
+                <div id="accuracyChart" style="height: 350px;"></div>
+            </div>
+        </div>
+
+        <!-- Selected Model Detailed Metrics -->
+        {% if selected_summary and selected_summary.is_trained %}
+        <div class="row g-3 text-center mb-4">
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-label">Test Accuracy</div>
+                    <div class="metric-value text-primary">{{ selected_summary.acc_display }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-label">Test Loss</div>
+                    <div class="metric-value text-danger">{{ selected_summary.loss_display }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-label">Target Classes</div>
+                    <div class="metric-value text-info">{{ selected_summary.n_classes }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-label">Test Samples</div>
+                    <div class="metric-value text-success">{{ selected_summary.n_test }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confusion Matrix & Classification Report Plots -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header bg-dark text-white"><i class="bi bi-grid-3x3-gap me-2"></i>Confusion Matrix</div>
+                    <div class="card-body p-2 d-flex align-items-center justify-content-center">
+                        {% if has_cm %}
+                        <img src="{{ url_for('static', filename='plots/confusion_matrix' + plot_suffix + '.png') }}" class="img-fluid rounded-2 w-100">
+                        {% else %}
+                        <div class="p-5 text-center text-muted">No confusion matrix available</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header bg-dark text-white"><i class="bi bi-file-bar-graph me-2"></i>Classification Report</div>
+                    <div class="card-body p-2 d-flex align-items-center justify-content-center">
+                        {% if has_cr %}
+                        <img src="{{ url_for('static', filename='plots/classification_report' + plot_suffix + '.png') }}" class="img-fluid rounded-2 w-100">
+                        {% else %}
+                        <div class="p-5 text-center text-muted">No classification report available</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Per-Class Metrics Table -->
+        <div class="card mb-4">
+            <div class="card-header bg-white">
+                <i class="bi bi-list-check text-primary me-2"></i>Per-Class Diagnostic Metrics
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Support</th></tr>
+                        </thead>
+                        <tbody>
+                            {% if selected_summary.classification_report %}
+                            {% for class_name, metrics_data in selected_summary.classification_report.items() %}
+                                {% if class_name not in ('accuracy', 'macro avg', 'weighted avg') %}
+                                <tr>
+                                    <td><span class="badge rounded-pill px-3" style="background-color: {{ loop_colors[loop.index0] }}">{{ class_name }}</span></td>
+                                    <td class="font-monospace">{{ "%.3f"|format(metrics_data.precision) }}</td>
+                                    <td class="font-monospace">{{ "%.3f"|format(metrics_data.recall) }}</td>
+                                    <td class="font-monospace fw-bold">{{ "%.3f"|format(metrics_data['f1-score']) }}</td>
+                                    <td>{{ metrics_data.support }}</td>
+                                </tr>
+                                {% endif %}
+                            {% endfor %}
+                            <tr class="table-light">
+                                <td><strong>Macro Avg</strong></td>
+                                <td class="font-monospace">{{ "%.3f"|format(selected_summary.classification_report['macro avg'].precision) }}</td>
+                                <td class="font-monospace">{{ "%.3f"|format(selected_summary.classification_report['macro avg'].recall) }}</td>
+                                <td class="font-monospace fw-bold">{{ "%.3f"|format(selected_summary.classification_report['macro avg']['f1-score']) }}</td>
+                                <td>-</td>
+                            </tr>
+                            <tr class="table-light">
+                                <td><strong>Weighted Avg</strong></td>
+                                <td class="font-monospace">{{ "%.3f"|format(selected_summary.classification_report['weighted avg'].precision) }}</td>
+                                <td class="font-monospace">{{ "%.3f"|format(selected_summary.classification_report['weighted avg'].recall) }}</td>
+                                <td class="font-monospace fw-bold">{{ "%.3f"|format(selected_summary.classification_report['weighted avg']['f1-score']) }}</td>
+                                <td>-</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        {% if has_history %}
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white"><i class="bi bi-activity me-2"></i>Training &amp; Validation History</div>
+            <div class="card-body p-2">
+                <img src="{{ url_for('static', filename='plots/training_history' + plot_suffix + '.png') }}" class="img-fluid rounded-2 w-100">
+            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+
+        <!-- All Models Summary Table -->
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-table text-primary me-2"></i>All Trained Models Summary</span>
+                <a href="/train" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                    <i class="bi bi-plus-lg me-1"></i> Train More
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Model</th>
+                                <th>Type</th>
+                                <th>Test Accuracy</th>
+                                <th>Test Loss</th>
+                                <th>Features</th>
+                                <th>Classes</th>
+                                <th>Train</th>
+                                <th>Test</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in model_summaries %}
+                            <tr>
+                                <td>
+                                    <strong>{{ s.label }}</strong><br>
+                                    <small class="text-muted">{{ model_descriptions[s.model_type] }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill bg-{% if s.model_type in ('mlp', 'cnn1d') %}primary{% else %}secondary{% endif %}">
+                                        {% if s.model_type in ('mlp', 'cnn1d') %}Deep Learning{% else %}Traditional ML{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if s.acc_is_best %}
+                                    <span class="fw-bold text-success">{{ s.acc_display }}</span>
+                                    {% else %}
+                                    {{ s.acc_display }}
+                                    {% endif %}
+                                </td>
+                                <td class="font-monospace small">{{ s.loss_display }}</td>
+                                <td>{{ s.n_features or '-' }}</td>
+                                <td>{{ s.n_classes or '-' }}</td>
+                                <td>{{ s.n_train or '-' }}</td>
+                                <td>{{ s.n_test or '-' }}</td>
+                                <td>
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill">Trained</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        {% else %}
+        <div class="card text-center py-5">
+            <div class="card-body">
+                <i class="bi bi-cpu text-muted" style="font-size: 3.5rem;"></i>
+                <h4 class="fw-bold mt-3">No Evaluation Results Available</h4>
+                <p class="text-muted">Train a model first to view confusion matrices and classification metrics.</p>
+                <a href="/train" class="btn btn-primary px-4 mt-2 fw-semibold">
+                    <i class="bi bi-cpu me-1"></i> Go to Training
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+    var chartModels = {{ chart_models | tojson }};
+    var chartAccuracies = {{ chart_accuracies | tojson }};
+
+    if (chartModels && chartModels.length > 0) {
+        var colors = chartAccuracies.map(function(acc) {
+            if (acc >= 90) return '#10b981';
+            if (acc >= 80) return '#0ea5e9';
+            if (acc >= 70) return '#f59e0b';
+            return '#ef4444';
+        });
+
+        var trace = {
+            x: chartModels,
+            y: chartAccuracies,
+            type: 'bar',
+            marker: { color: colors },
+            text: chartAccuracies.map(function(a) { return a.toFixed(2) + '%'; }),
+            textposition: 'outside',
+            hovertemplate: '<b>%{x}</b><br>Accuracy: %{y:.2f}%<extra></extra>'
+        };
+
+        var layout = {
+            title: { text: 'Test Accuracy by Model (%)', font: { size: 15, color: '#1e293b', family: 'Plus Jakarta Sans' } },
+            xaxis: { title: '', tickangle: -30 },
+            yaxis: { title: 'Accuracy (%)', range: [0, 108], gridcolor: '#f1f5f9' },
+            margin: { t: 45, b: 90, l: 60, r: 20 },
+            height: 350,
+            showlegend: false,
+            plot_bgcolor: '#ffffff',
+            paper_bgcolor: '#ffffff'
+        };
+
+        Plotly.newPlot('accuracyChart', [trace], layout, {responsive: true});
+    }
+</script>
+{% endblock %}
+{% endblock %}

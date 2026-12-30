@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-11">
+        <!-- Header Bar -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+            <div>
+                <h3 class="fw-bold mb-1"><i class="bi bi-bar-chart-steps text-primary me-2"></i>Model Benchmark Comparison</h3>
+                <p class="text-muted small mb-0">Side-by-side evaluation of deep learning and classical ML architectures ranked by test accuracy.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/train-all" class="btn btn-outline-success btn-sm px-3 rounded-pill fw-semibold" onclick="return confirm('Train all 8 models? This may take several minutes.')">
+                    <i class="bi bi-play-list me-1"></i> Train All
+                </a>
+                <a href="/predict" class="btn btn-primary btn-sm px-3 rounded-pill fw-semibold" style="background: #4361ee; border: none;">
+                    <i class="bi bi-soundwave me-1"></i> Go to Detection
+                </a>
+            </div>
+        </div>
+
+        {% if model_summaries %}
+        <!-- Winner Highlight Banner -->
+        {% if model_summaries[0].is_trained %}
+        <div class="card border-0 mb-4 text-white" style="background: linear-gradient(135deg, #059669 0%, #10b981 100%);">
+            <div class="card-body p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-4 bg-white bg-opacity-25 p-3 text-white">
+                        <i class="bi bi-trophy-fill fs-2"></i>
+                    </div>
+                    <div>
+                        <span class="badge bg-white text-success fw-bold mb-1">Top Performing Architecture</span>
+                        <h4 class="fw-bold mb-0">{{ model_summaries[0].label }}</h4>
+                        <div class="small text-white-50">Comparing {{ model_summaries|length }} total models ranked by test set accuracy</div>
+                    </div>
+                </div>
+                <div class="text-md-end">
+                    <div class="small text-uppercase fw-semibold opacity-75">Peak Test Accuracy</div>
+                    <div class="display-6 fw-bold">{{ model_summaries[0].acc_display }}</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Accuracy Comparison Chart -->
+        {% if chart_models and chart_models|length > 0 %}
+        <div class="card mb-4">
+            <div class="card-header bg-white">
+                <i class="bi bi-graph-up text-primary me-2"></i>Test Accuracy Comparison
+            </div>
+            <div class="card-body p-2">
+                <div id="accuracyChart" style="height: 340px;"></div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Performance Metrics Table -->
+        <div class="card mb-4">
+            <div class="card-header bg-white">
+                <i class="bi bi-table text-primary me-2"></i>Performance Metrics Leaderboard
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Model</th>
+                                <th>Paradigm</th>
+                                <th>Status</th>
+                                <th>Test Accuracy</th>
+                                <th>Test Loss</th>
+                                <th>Features</th>
+                                <th>Classes</th>
+                                <th>Train</th>
+                                <th>Test</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in model_summaries %}
+                            <tr class="{% if s.acc_is_best %}table-success bg-opacity-25{% endif %}">
+                                <td>
+                                    <div class="fw-bold text-dark">{{ s.label }}</div>
+                                    <small class="text-muted">{{ model_descriptions[s.model_type] }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill bg-{% if s.model_type in ('mlp', 'cnn1d') %}primary{% else %}secondary{% endif %}">
+                                        {% if s.model_type in ('mlp', 'cnn1d') %}Deep Learning{% else %}Traditional ML{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if s.is_trained %}
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill">Trained</span>
+                                    {% else %}
+                                    <span class="badge bg-light text-muted border rounded-pill">Not Trained</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if s.acc_is_best %}
+                                    <span class="fw-bold text-success fs-6"><i class="bi bi-trophy-fill text-warning me-1"></i>{{ s.acc_display }}</span>
+                                    {% elif s.test_accuracy is not none %}
+                                    <span class="fw-semibold">{{ s.acc_display }}</span>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="font-monospace small">{{ s.loss_display }}</td>
+                                <td>{{ s.n_features or '-' }}</td>
+                                <td>{{ s.n_classes or '-' }}</td>
+                                <td>{{ s.n_train or '-' }}</td>
+                                <td>{{ s.n_test or '-' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Per-Class F1-Score Cards -->
+        {% if model_summaries and model_summaries[0].classification_report %}
+        <div class="card mb-4">
+            <div class="card-header bg-white">
+                <i class="bi bi-diagram-3 text-info me-2"></i>Per-Class Precision, Recall &amp; F1-Score Breakdown
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% for s in model_summaries %}
+                    {% if s.is_trained and s.classification_report %}
+                    <div class="col-md-4">
+                        <div class="model-card h-100">
+                            <div class="d-flex justify-content-between align-items-start mb-2 pb-2 border-bottom">
+                                <div>
+                                    <h6 class="fw-bold mb-0">{{ s.label }}</h6>
+                                    <div class="small text-muted">{{ model_descriptions[s.model_type] }}</div>
+                                </div>
+                                {% if s.test_accuracy == best_accuracy %}
+                                <span class="badge best-badge">Best</span>
+                                {% endif %}
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-borderless mb-0 small">
+                                    {% for cname, metrics in s.classification_report.items() %}
+                                    {% if cname not in ('accuracy', 'macro avg', 'weighted avg') %}
+                                    <tr>
+                                        <td class="fw-semibold">{{ cname }}</td>
+                                        <td class="text-end">
+                                            <span class="badge rounded-pill bg-{% if metrics['f1-score'] >= 0.8 %}success{% elif metrics['f1-score'] >= 0.6 %}warning text-dark{% else %}danger{% endif %}">
+                                                F1: {{ "%.2f"|format(metrics['f1-score']) }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-muted ps-3">Precision / Recall</td>
+                                        <td class="text-end text-muted font-monospace">{{ "%.2f"|format(metrics['precision']) }} / {{ "%.2f"|format(metrics['recall']) }}</td>
+                                    </tr>
+                                    {% endif %}
+                                    {% endfor %}
+                                    <tr class="border-top">
+                                        <td><strong>Macro Avg F1</strong></td>
+                                        <td class="text-end">
+                                            <span class="badge bg-info text-dark">{{ "%.2f"|format(s.classification_report['macro avg']['f1-score']) }}</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Weighted Avg F1</strong></td>
+                                        <td class="text-end">
+                                            <span class="badge bg-primary">{{ "%.2f"|format(s.classification_report['weighted avg']['f1-score']) }}</span>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="card text-center py-5">
+            <div class="card-body">
+                <div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center mb-3" style="width: 72px; height: 72px;">
+                    <i class="bi bi-cpu fs-1 text-muted"></i>
+                </div>
+                <h4 class="fw-bold">No Models Trained Yet</h4>
+                <p class="text-muted mx-auto" style="max-width: 460px;">Train individual architectures or run the batch trainer to generate comparative accuracy and F1 benchmarks.</p>
+                <div class="d-flex justify-content-center gap-2 mt-4">
+                    <a href="/train" class="btn btn-primary px-4 fw-semibold">
+                        <i class="bi bi-cpu me-1"></i> Train Individual Model
+                    </a>
+                    <a href="/train-all" class="btn btn-success px-4 fw-semibold" onclick="return confirm('Train all 8 models? This may take several minutes.')">
+                        <i class="bi bi-play-list me-1"></i> Train All Models
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+    var chartModels = {{ chart_models | tojson }};
+    var chartAccuracies = {{ chart_accuracies | tojson }};
+
+    if (chartModels && chartModels.length > 0) {
+        var colors = chartAccuracies.map(function(acc) {
+            if (acc >= 90) return '#10b981';
+            if (acc >= 80) return '#0ea5e9';
+            if (acc >= 70) return '#f59e0b';
+            return '#ef4444';
+        });
+
+        var trace = {
+            x: chartModels,
+            y: chartAccuracies,
+            type: 'bar',
+            marker: { color: colors, line: { width: 0 } },
+            text: chartAccuracies.map(function(a) { return a.toFixed(2) + '%'; }),
+            textposition: 'outside',
+            hovertemplate: '<b>%{x}</b><br>Accuracy: %{y:.2f}%<extra></extra>'
+        };
+
+        var layout = {
+            title: { text: 'Test Accuracy by Model (%)', font: { size: 15, color: '#1e293b', family: 'Plus Jakarta Sans' } },
+            xaxis: { title: '', tickangle: -30 },
+            yaxis: { title: 'Accuracy (%)', range: [0, 108], gridcolor: '#f1f5f9' },
+            margin: { t: 45, b: 90, l: 60, r: 20 },
+            height: 340,
+            showlegend: false,
+            plot_bgcolor: '#ffffff',
+            paper_bgcolor: '#ffffff'
+        };
+
+        Plotly.newPlot('accuracyChart', [trace], layout, {responsive: true});
+    }
+</script>
+{% endblock %}
+{% endblock %}

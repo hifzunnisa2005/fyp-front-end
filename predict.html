@@ -1,0 +1,432 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="bi bi-soundwave text-primary me-2"></i>EEG Seizure Detection</h3>
+        <p class="text-muted small mb-0">Enter 16 EEG signal features manually or upload a batch CSV to classify seizure activity.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Input Form -->
+    <div class="col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-sliders2 text-primary me-2"></i>Input EEG Features</span>
+                <span class="badge bg-primary bg-opacity-10 text-primary">16 Channels</span>
+            </div>
+            <div class="card-body">
+                <!-- Model Selection -->
+                <div class="mb-4 p-3 rounded-3 bg-light border">
+                    <label for="modelSelect" class="form-label small fw-bold text-uppercase text-muted mb-1">
+                        <i class="bi bi-cpu me-1"></i>Active Inference Model
+                    </label>
+                    <select name="model_type" class="form-select fw-semibold" id="modelSelect">
+                        {% if available_models %}
+                        {% for mt in available_models %}
+                        <option value="{{ mt }}" {% if current_model == mt %}selected{% endif %}>
+                            {{ model_labels[mt] }}
+                        </option>
+                        {% endfor %}
+                        {% else %}
+                        <option value="" disabled>No trained models available</option>
+                        {% endif %}
+                    </select>
+                </div>
+
+                <!-- Pill Tabs for Input Method -->
+                <ul class="nav nav-pills nav-fill bg-light p-1 rounded-3 mb-4 border" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active fw-semibold rounded-2" id="manual-tab" data-bs-toggle="tab" data-bs-target="#manual" type="button" role="tab">
+                            <i class="bi bi-keyboard me-1"></i> Manual Input
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold rounded-2" id="csv-tab" data-bs-toggle="tab" data-bs-target="#csv" type="button" role="tab">
+                            <i class="bi bi-file-earmark-csv me-1"></i> CSV Upload
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- Manual Input Tab -->
+                    <div class="tab-pane fade show active" id="manual">
+                        <form method="POST" id="manual-form">
+                            <div class="row g-2">
+                                {% for i in range(1, 17) %}
+                                <div class="col-6 col-sm-4 col-md-3">
+                                    <div class="p-2 rounded-2 bg-light border">
+                                        <label class="form-label small fw-bold text-muted mb-1 d-block">X{{ i }}</label>
+                                        <input type="number" step="any" name="feature_{{ i }}" class="form-control form-control-sm font-monospace" placeholder="0.00" required>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="form-check form-switch mt-4 p-3 rounded-3 bg-light border ps-5">
+                                <input class="form-check-input" type="checkbox" name="epilepsy_test" id="epilepsy_test_manual" value="1">
+                                <label class="form-check-label small fw-semibold" for="epilepsy_test_manual">
+                                    <i class="bi bi-heart-pulse text-danger me-1"></i> Epilepsy Screening Mode (Binary: Epilepsy vs Healthy)
+                                </label>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-lg w-100 mt-4 fw-semibold shadow-sm" style="background: #4361ee; border: none;">
+                                <i class="bi bi-search me-2"></i>Classify EEG Sample
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- CSV Upload Tab -->
+                    <div class="tab-pane fade" id="csv">
+                        <form method="POST" enctype="multipart/form-data" id="csv-form">
+                            <div class="p-4 rounded-3 border border-2 border-dashed text-center bg-light mb-3">
+                                <i class="bi bi-cloud-arrow-up text-primary fs-1 mb-2 d-block"></i>
+                                <label class="form-label fw-bold d-block">Upload EEG Feature CSV</label>
+                                <input type="file" name="file" class="form-control mt-2" accept=".csv" required>
+                                <div class="form-text mt-2">Requires columns <code>X1</code>–<code>X16</code> and target column <code>y</code></div>
+                            </div>
+                            <div class="form-check form-switch mt-3 p-3 rounded-3 bg-light border ps-5">
+                                <input class="form-check-input" type="checkbox" name="epilepsy_test" id="epilepsy_test_csv" value="1">
+                                <label class="form-check-label small fw-semibold" for="epilepsy_test_csv">
+                                    <i class="bi bi-heart-pulse text-danger me-1"></i> Epilepsy Screening Mode (Binary: Epilepsy vs Healthy)
+                                </label>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-lg w-100 mt-4 fw-semibold shadow-sm" style="background: #4361ee; border: none;">
+                                <i class="bi bi-search me-2"></i>Classify CSV Sample
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Prediction Results & XAI -->
+    {% if result %}
+    <div class="col-lg-6">
+        <!-- Main Classification Result Card -->
+        <div class="card mb-4">
+            <div class="card-header text-white d-flex align-items-center justify-content-between" style="background-color: {{ result.prediction_color }};">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-{{ 'heart-pulse-fill' if result.epilepsy_test else 'patch-exclamation-fill' }} me-2"></i>
+                    {{ 'Epilepsy Screening Result' if result.epilepsy_test else 'Classification Result' }}
+                </h5>
+                <span class="badge bg-white text-dark rounded-pill px-3 fw-bold">
+                    {{ 'Epilepsy' if result.prediction_class == 1 else 'Healthy' if result.epilepsy_test else 'Class ' ~ result.prediction_class }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="text-center py-2">
+                    <div class="text-muted small text-uppercase fw-bold tracking-wider mb-1">Detected State</div>
+                    <h2 class="fw-extrabold mb-3" style="color: {{ result.prediction_color }};">
+                        {{ result.prediction_name }}
+                    </h2>
+                </div>
+
+                <!-- Confidence Gauge -->
+                <div class="p-3 rounded-3 bg-light border mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold text-muted text-uppercase">Prediction Confidence</span>
+                        <span class="fs-5 fw-bold" style="color: {{ result.prediction_color }};">{{ result.confidence }}%</span>
+                    </div>
+                    <div class="progress rounded-pill" style="height: 14px; background: #e2e8f0;">
+                        <div class="progress-bar rounded-pill" role="progressbar"
+                             style="width: {{ result.confidence }}%; background-color: {{ result.prediction_color }};"
+                             aria-valuenow="{{ result.confidence }}" aria-valuemin="0" aria-valuemax="100">
+                        </div>
+                    </div>
+                </div>
+
+                {% if result.epilepsy_test %}
+                <h6 class="fw-bold small text-uppercase text-muted mb-3">Binary Test Breakdown</h6>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="p-3 rounded-3 border bg-white">
+                            <div class="d-flex justify-content-between small fw-bold mb-1">
+                                <span class="text-success">Healthy</span>
+                                <span>{{ result.class_probabilities.Healthy }}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar bg-success" role="progressbar"
+                                     style="width: {{ result.class_probabilities.Healthy }}%;"
+                                     aria-valuenow="{{ result.class_probabilities.Healthy }}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 rounded-3 border bg-white">
+                            <div class="d-flex justify-content-between small fw-bold mb-1">
+                                <span class="text-danger">Epilepsy</span>
+                                <span>{{ result.class_probabilities.Epilepsy }}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar bg-danger" role="progressbar"
+                                     style="width: {{ result.class_probabilities.Epilepsy }}%;"
+                                     aria-valuenow="{{ result.class_probabilities.Epilepsy }}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3 p-3 bg-light rounded-3 border small">
+                    <strong class="text-dark d-block mb-1">Detailed 4-Class Breakdown:</strong>
+                    {% for cname, prob in result.detailed_probs.items() %}
+                    <span class="badge bg-white text-dark border me-1 mb-1">{{ cname }}: <strong>{{ prob }}%</strong></span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <h6 class="fw-bold small text-uppercase text-muted mb-3">Class Probability Distribution</h6>
+                <div class="row g-2">
+                    {% for cname, prob in result.class_probabilities.items() %}
+                    <div class="col-6">
+                        <div class="p-2 px-3 rounded-3 border bg-white">
+                            <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                <span>{{ cname }}</span>
+                                <span class="text-primary">{{ prob }}%</span>
+                            </div>
+                            <div class="progress" style="height: 7px;">
+                                <div class="progress-bar" role="progressbar"
+                                     style="width: {{ prob }}%; background: #4361ee;"
+                                     aria-valuenow="{{ prob }}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="row g-2 text-center mt-4">
+                    <div class="col-6">
+                        <div class="bg-light border p-2 rounded-3">
+                            <div class="small text-muted">Input Features</div>
+                            <div class="fw-bold">{{ result.n_features }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="bg-light border p-2 rounded-3">
+                            <div class="small text-muted">Data Source</div>
+                            <div class="fw-bold small text-truncate">{{ result.source }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Explainable AI Card -->
+        <div id="xai-explanation" class="card mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-stars text-info me-2"></i>Explainable AI (XAI) Rationale</span>
+                {% if result.xai and result.xai.verdict == "positive" %}
+                <span class="badge bg-danger rounded-pill px-3">POSITIVE</span>
+                {% elif result.xai and result.xai.verdict == "negative" %}
+                <span class="badge bg-success rounded-pill px-3">NEGATIVE</span>
+                {% else %}
+                <span class="badge bg-secondary rounded-pill px-3">Unavailable</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if result.xai and result.xai.explanation %}
+                <div class="xai-text p-3 rounded-3 bg-light border" style="line-height: 1.65;">{{ result.xai.explanation }}</div>
+                <div class="mt-2 small text-muted">
+                    <i class="bi bi-cpu me-1"></i>Generated via: <strong>{{ result.xai.source }}</strong>
+                </div>
+                {% elif result.xai and result.xai.error %}
+                <div class="alert alert-danger mb-0 small">Explanation unavailable: {{ result.xai.error }}</div>
+                {% else %}
+                <div class="text-muted small">No explanation available for this sample.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Context-Locked XAI Assistant -->
+        <div id="xai-chat" class="card mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-chat-dots-fill text-success me-2"></i>Ask About This Result</span>
+                <span class="badge bg-light text-dark border small" id="xai-chat-status">Idle</span>
+            </div>
+            <div class="card-body p-0">
+                <div id="xai-chat-messages" class="p-3" style="height: 260px; overflow-y: auto; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                    <div class="text-center mt-4 text-muted">
+                        <i class="bi bi-robot fs-1 mb-2 opacity-25 d-block"></i>
+                        <div class="small">Ask any follow-up question about this seizure prediction result.</div>
+                    </div>
+                </div>
+                <div class="p-3 bg-white">
+                    <div class="input-group">
+                        <input type="text" id="xai-chat-input" class="form-control"
+                               placeholder="Ask about this seizure prediction (stays on topic)..."
+                               autocomplete="off">
+                        <button class="btn btn-success px-4 fw-semibold" id="xai-chat-send" type="button">
+                            <i class="bi bi-send-fill"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2 small text-muted">
+                        <i class="bi bi-shield-lock me-1"></i>
+                        Context-locked to this diagnostic result. Off-topic queries are refused.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if plots %}
+<div class="row mt-2">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <i class="bi bi-graph-up text-primary me-2"></i>Sample Signal &amp; Probability Visualization
+            </div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-md-6 text-center">
+                        <img src="data:image/png;base64,{{ plots.features }}" class="img-fluid rounded-3 border shadow-sm">
+                    </div>
+                    <div class="col-md-6 text-center">
+                        <img src="data:image/png;base64,{{ plots.class_prediction }}" class="img-fluid rounded-3 border shadow-sm">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('modelSelect').addEventListener('change', function() {
+        const url = new URL(window.location);
+        url.searchParams.set('model_type', this.value);
+        window.location.href = url.toString();
+    });
+
+    (function () {
+        const input = document.getElementById("xai-chat-input");
+        const sendBtn = document.getElementById("xai-chat-send");
+        const messages = document.getElementById("xai-chat-messages");
+        const status = document.getElementById("xai-chat-status");
+        if (!input || !sendBtn) return;
+
+        function scrollBottom() { messages.scrollTop = messages.scrollHeight; }
+
+        function escapeHtml(text) {
+            const d = document.createElement("div");
+            d.textContent = text;
+            return d.innerHTML;
+        }
+
+        function addMessage(text, who, meta) {
+            if (document.querySelector("#xai-chat-messages .text-muted")) {
+                messages.innerHTML = "";
+            }
+            const row = document.createElement("div");
+            row.className = "msg-row";
+            row.style.display = "flex";
+            row.style.gap = "10px";
+            row.style.margin = "10px 0";
+
+            const avatar = document.createElement("div");
+            avatar.className = "avatar " + who;
+            avatar.style.width = "32px";
+            avatar.style.height = "32px";
+            avatar.style.borderRadius = "50%";
+            avatar.style.display = "grid";
+            avatar.style.placeItems = "center";
+            avatar.style.fontWeight = "700";
+            avatar.style.fontSize = "0.8rem";
+            avatar.style.flexShrink = "0";
+            avatar.textContent = who === "user" ? "U" : "AI";
+            avatar.style.background = who === "user" ? "#4361ee" : "#10b981";
+            avatar.style.color = "#fff";
+
+            const bubble = document.createElement("div");
+            bubble.className = "bubble " + who;
+            bubble.style.maxWidth = "78%";
+            bubble.style.padding = "10px 14px";
+            bubble.style.borderRadius = "14px";
+            bubble.style.lineHeight = "1.55";
+            bubble.style.fontSize = "0.9rem";
+            bubble.innerHTML = escapeHtml(text).replace(/\n/g, "<br>");
+            if (who === "user") {
+                bubble.style.background = "#4361ee";
+                bubble.style.color = "#fff";
+                bubble.style.borderBottomRightRadius = "4px";
+                bubble.style.marginLeft = "auto";
+                row.appendChild(bubble);
+                row.appendChild(avatar);
+                row.style.justifyContent = "flex-end";
+            } else {
+                bubble.style.background = "#ffffff";
+                bubble.style.color = "#1e293b";
+                bubble.style.border = "1px solid #e2e8f0";
+                bubble.style.borderBottomLeftRadius = "4px";
+                bubble.style.marginRight = "auto";
+                row.appendChild(avatar);
+                row.appendChild(bubble);
+                row.style.justifyContent = "flex-start";
+            }
+
+            if (meta) {
+                const m = document.createElement("div");
+                m.className = "meta";
+                m.style.fontSize = "0.72rem";
+                m.style.color = "#64748b";
+                m.style.marginTop = "4px";
+                m.textContent = meta;
+                bubble.appendChild(m);
+            }
+
+            messages.appendChild(row);
+            scrollBottom();
+        }
+
+        async function send() {
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            input.disabled = true;
+            sendBtn.disabled = true;
+            status.textContent = "Thinking…";
+            status.className = "badge bg-warning text-dark small";
+
+            addMessage(text, "user");
+
+            try {
+                const res = await fetch("/api/xai/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ message: text, stream: false, temperature: 0.3 }),
+                });
+                let data;
+                try { data = await res.json(); } catch (e) { data = {}; }
+                if (!res.ok) throw new Error(data.error || "Chat request failed (" + res.status + ")");
+                addMessage(data.response || "(no response)", "bot", data.model ? "model: " + data.model : "");
+            } catch (err) {
+                addMessage("Error: " + escapeHtml(err.message), "bot");
+                console.error(err);
+            } finally {
+                status.textContent = "Idle";
+                status.className = "badge bg-light text-dark border small";
+                input.disabled = false;
+                sendBtn.disabled = false;
+                input.focus();
+                scrollBottom();
+            }
+        }
+
+        sendBtn.addEventListener("click", send);
+        input.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+            }
+        });
+
+        fetch("/health").then(r => r.json()).then(d => {
+            status.textContent = d.xai_chat_server ? "Server online" : "Server offline";
+        }).catch(() => {
+            status.textContent = "Server offline";
+        });
+    })();
+</script>
+{% endblock %}
